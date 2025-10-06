@@ -1,0 +1,104 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local Players = game:GetService("Players")
+
+-- Crear carpeta RemoteEvents
+local remoteFolder = ReplicatedStorage:FindFirstChild("RemoteEvents") or Instance.new("Folder", ReplicatedStorage)
+remoteFolder.Name = "RemoteEvents"
+
+-- Crear RemoteEvent principal
+local activateBuff = remoteFolder:FindFirstChild("ActivateBuff") or Instance.new("RemoteEvent", remoteFolder)
+activateBuff.Name = "ActivateBuff"
+
+-- Crear GUI del buff (solo si no existe)
+local buffGui = Instance.new("ScreenGui")
+buffGui.Name = "BuffGui"
+buffGui.ResetOnSpawn = false
+
+local perroButton = Instance.new("TextButton")
+perroButton.Name = "PerroButton"
+perroButton.Size = UDim2.new(0, 200, 0, 60)
+perroButton.Position = UDim2.new(0.5, -100, 0.8, 0)
+perroButton.BackgroundColor3 = Color3.fromRGB(255, 200, 50)
+perroButton.Text = "🐶 Activar Buff Perro"
+perroButton.TextScaled = true
+perroButton.Font = Enum.Font.FredokaOne
+perroButton.Parent = buffGui
+
+buffGui.Parent = StarterGui
+
+--=== LocalScript dinámico del botón ===--
+local localScript = Instance.new("LocalScript")
+localScript.Source = [[
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local activateBuff = ReplicatedStorage:WaitForChild("RemoteEvents"):WaitForChild("ActivateBuff")
+local player = game.Players.LocalPlayer
+local button = script.Parent
+
+button.MouseButton1Click:Connect(function()
+	activateBuff:FireServer("Perro")
+	game.StarterGui:SetCore("SendNotification", {
+		Title = "🐶 Buff Perro activado",
+		Text = "Suerte x10 durante 60 segundos",
+		Duration = 5
+	})
+end)
+]]
+localScript.Parent = perroButton
+
+--=== Lógica del buff en servidor ===--
+local BUFF_DURATION = 60
+local LUCK_MULTIPLIER = 10
+local activeBuffs = {}
+
+local function applyPerroBuff(player)
+	if activeBuffs[player.UserId] then
+		warn(player.Name .. " ya tiene el buff activo.")
+		return
+	end
+
+	activeBuffs[player.UserId] = true
+
+	-- Crear leaderstats y valor de suerte
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		stats.Parent = player
+	end
+
+	local luck = stats:FindFirstChild("LuckMultiplier")
+	if not luck then
+		luck = Instance.new("NumberValue")
+		luck.Name = "LuckMultiplier"
+		luck.Value = 1
+		luck.Parent = stats
+	end
+
+	-- Aplicar buff
+	luck.Value = LUCK_MULTIPLIER
+	print(player.Name .. " activó el buff 'Perro' (suerte x" .. LUCK_MULTIPLIER .. ")")
+
+	-- Notificación servidor (solo consola)
+	player:LoadCharacter() -- opcional, reinicia visualmente al jugador (puedes quitarlo)
+
+	-- Esperar duración
+	task.wait(BUFF_DURATION)
+
+	-- Finalizar buff
+	luck.Value = 1
+	activeBuffs[player.UserId] = nil
+	print("El buff 'Perro' terminó para " .. player.Name)
+end
+
+activateBuff.OnServerEvent:Connect(function(player, buffName)
+	if buffName == "Perro" then
+		applyPerroBuff(player)
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	activeBuffs[player.UserId] = nil
+end)
+
+ 
